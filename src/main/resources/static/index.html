@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeReview Agent</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main class="app-shell">
+    <section class="workspace">
+        <header class="topbar">
+            <div>
+                <h1>AI PR Review</h1>
+                <p>面向研发效能的代码审查工具，支持 GitHub PR、仓库 Diff 和代码片段审查。</p>
+            </div>
+            <button id="refreshBtn" class="icon-button" type="button" title="刷新历史">刷</button>
+        </header>
+
+        <section class="editor-panel">
+            <div class="mode-tabs" role="tablist">
+                <button id="prTab" class="mode-tab active" type="button">GitHub PR</button>
+                <button id="repoTab" class="mode-tab" type="button">仓库 Diff</button>
+                <button id="snippetTab" class="mode-tab" type="button">代码片段</button>
+            </div>
+
+            <div id="prForm" class="review-form">
+                <div class="form-row single">
+                    <label>
+                        GitHub PR 地址
+                        <input id="pullRequestUrl" type="text" value="https://github.com/spring-projects/spring-petclinic/pull/1234" autocomplete="off">
+                    </label>
+                </div>
+                <p class="hint">后端会解析 PR 地址，拉取 PR 分支，生成 Git Diff，并只把变更代码交给模型审查。</p>
+                <label class="checkbox-label">
+                    <input id="commentBack" type="checkbox">
+                    将审查摘要回写到 GitHub PR
+                </label>
+                <p class="hint">需要配置具有评论权限的 GitHub Token，可通过 GITHUB_TOKEN 或 agent.github.token 配置。</p>
+            </div>
+
+            <div id="prModeRow" class="form-row mode-row">
+                <label>
+                    审查模式
+                    <select id="prMode">
+                        <option value="GENERAL" selected>标准审查</option>
+                        <option value="CORRECTNESS">语义正确性审查</option>
+                    </select>
+                </label>
+            </div>
+
+            <div id="repoForm" class="review-form hidden">
+                <div class="form-row single">
+                    <label>
+                        Git 仓库地址
+                        <input id="repoUrl" type="text" value="https://github.com/octocat/Hello-World.git" autocomplete="off">
+                    </label>
+                </div>
+                <div class="form-row">
+                    <label>
+                        基准版本
+                        <input id="baseRef" type="text" value="HEAD~1" autocomplete="off">
+                    </label>
+                    <label>
+                        目标版本
+                        <input id="compareRef" type="text" value="HEAD" autocomplete="off">
+                    </label>
+                </div>
+                <p class="hint">后端会克隆远程仓库，或读取本地 Git 仓库路径，执行 git diff，只审查两个版本之间的代码变更。</p>
+            </div>
+
+            <div id="repoModeRow" class="form-row mode-row hidden">
+                <label>
+                    审查模式
+                    <select id="repoMode">
+                        <option value="GENERAL" selected>标准审查</option>
+                        <option value="CORRECTNESS">语义正确性审查</option>
+                    </select>
+                </label>
+            </div>
+
+            <div id="snippetForm" class="review-form hidden">
+                <div class="form-row">
+                    <label>
+                        文件路径
+                        <input id="filePath" type="text" value="Demo.java" autocomplete="off">
+                    </label>
+                    <label>
+                        审查模式
+                        <select id="mode">
+                            <option value="GENERAL" selected>标准审查</option>
+                            <option value="CORRECTNESS">语义正确性审查</option>
+                        </select>
+                    </label>
+                </div>
+
+                <label class="code-label" for="codeInput">代码内容</label>
+                <textarea id="codeInput" spellcheck="false">public class Demo {
+    String password = "123456";
+
+    public void test() {
+        System.out.println(password);
+    }
+}</textarea>
+            </div>
+
+            <div class="actions">
+                <button id="submitBtn" class="primary-button" type="button">开始审查</button>
+                <button id="sampleBtn" class="ghost-button" type="button">填入示例</button>
+                <span id="statusText" class="status-text">就绪</span>
+            </div>
+        </section>
+
+        <section class="result-panel">
+            <div class="section-title">
+                <h2>审查报告</h2>
+                <span id="taskBadge">暂无任务</span>
+            </div>
+            <div id="resultBox" class="empty-state">提交 GitHub PR、仓库 Diff 或代码片段后生成审查报告。</div>
+        </section>
+    </section>
+
+    <aside class="history-panel">
+        <div class="section-title">
+            <h2>历史记录</h2>
+            <span id="taskCount">0</span>
+        </div>
+        <div id="historyList" class="history-list"></div>
+    </aside>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+spring:
+  config:
+    import: optional:file:./application-secret.yml
+
+server:
+  port: 8088
+
+agent:
+  workspace-dir: .agent-workspace
+  max-diff-chars: 12000
+  model:
+    provider: ${AGENT_MODEL_PROVIDER:mock}
+    base-url: ${AGENT_MODEL_BASE_URL:https://api.deepseek.com}
+    api-key: ${AGENT_API_KEY:}
+    model-name: ${AGENT_MODEL_NAME:deepseek-chat}
+  github:
+    token: ${GITHUB_TOKEN:}

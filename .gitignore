@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.agent-workspace/
+*.log
+application-secret.yml
+*.docx
+build_*.py
