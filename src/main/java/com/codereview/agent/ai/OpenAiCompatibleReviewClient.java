@@ -19,6 +19,11 @@ import java.util.Map;
 
 public class OpenAiCompatibleReviewClient implements AiReviewClient {
 
+    private static final int MAX_SUMMARY_LENGTH = 180;
+    private static final int MAX_DESCRIPTION_LENGTH = 260;
+    private static final int MAX_SUGGESTION_LENGTH = 220;
+    private static final int MAX_FINDINGS = 8;
+
     private final RestTemplate restTemplate;
     private final AgentProperties.Model model;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -33,6 +38,7 @@ public class OpenAiCompatibleReviewClient implements AiReviewClient {
         Map<String, Object> body = new HashMap<>();
         body.put("model", model.getModelName());
         body.put("temperature", 0.2);
+        body.put("max_tokens", 1200);
         body.put("messages", buildMessages(diff, mode));
         body.put("response_format", jsonObjectResponseFormat());
 
@@ -67,6 +73,13 @@ public class OpenAiCompatibleReviewClient implements AiReviewClient {
                         + "For e-commerce, payment, order, account, balance, price, amount, discount, refund, and settlement code, explicitly check whether monetary values use BigDecimal instead of double/float. "
                         + "For inventory deduction, explicitly check atomicity and concurrency: read-check-write stock updates can oversell unless guarded by database conditional update, row lock, optimistic lock, or distributed lock. "
                         + "If a semantic bug breaks the intended behavior, report it even if the code looks thread-safe or style-compliant. "
+                        + "Only output the final JSON. Never output analysis process, reasoning trace, draft thoughts, validation steps, or self-correction text. "
+                        + "If your simulation disproves an initial suspicion, omit that finding from the final JSON. "
+                        + "Do not create HIGH or MEDIUM findings unless you can confirm a real bug with a concrete failing input, execution path, or production risk. "
+                        + "Use LOW for readability, maintainability, style, or optional simplification suggestions. "
+                        + "Keep the final answer concise. Do not include full step-by-step trace reasoning in any JSON field. "
+                        + "summary must be no more than 80 Chinese characters. Each finding description must be no more than 120 Chinese characters. "
+                        + "Each suggestion must be no more than 100 Chinese characters. Return at most 8 findings. "
                         + "Return only valid JSON. Do not wrap it in markdown. "
                         + "The JSON schema is: "
                         + "{\"summary\":\"Chinese summary\","
@@ -97,13 +110,16 @@ public class OpenAiCompatibleReviewClient implements AiReviewClient {
             });
             ReviewResult result = new ReviewResult();
             Object summary = map.get("summary");
-            result.setSummary(summary == null ? "Model review completed." : String.valueOf(summary));
+            result.setSummary(limitText(summary == null ? "Model review completed." : String.valueOf(summary), MAX_SUMMARY_LENGTH));
 
             Object findings = map.get("findings");
             if (findings instanceof List) {
                 for (Object item : (List) findings) {
                     if (item instanceof Map) {
                         result.getFindings().add(toFinding((Map) item));
+                        if (result.getFindings().size() >= MAX_FINDINGS) {
+                            break;
+                        }
                     }
                 }
             }
@@ -114,9 +130,9 @@ public class OpenAiCompatibleReviewClient implements AiReviewClient {
             fallback.getFindings().add(new ReviewFinding(
                     RiskLevel.LOW,
                     "model-output",
-                    "Raw model output",
-                    content,
-                    "Retry the review or adjust the prompt to return valid JSON."
+                    "Model output format error",
+                    limitText(content, MAX_DESCRIPTION_LENGTH),
+                    "Retry the review or adjust the prompt to return structured JSON only."
             ));
             return fallback;
         }
@@ -125,11 +141,22 @@ public class OpenAiCompatibleReviewClient implements AiReviewClient {
     private ReviewFinding toFinding(Map item) {
         return new ReviewFinding(
                 parseRiskLevel(item.get("riskLevel")),
-                value(item.get("filePath"), "unknown"),
-                value(item.get("title"), "Code issue"),
-                value(item.get("description"), ""),
-                value(item.get("suggestion"), "")
+                limitText(value(item.get("filePath"), "unknown"), 120),
+                limitText(value(item.get("title"), "Code issue"), 80),
+                limitText(value(item.get("description"), ""), MAX_DESCRIPTION_LENGTH),
+                limitText(value(item.get("suggestion"), ""), MAX_SUGGESTION_LENGTH)
         );
+    }
+
+    private String limitText(String text, int maxLength) {
+        if (text == null) {
+            return "";
+        }
+        String normalized = text.replaceAll("\\s+", " ").trim();
+        if (normalized.length() <= maxLength) {
+            return normalized;
+        }
+        return normalized.substring(0, maxLength) + "...";
     }
 
     private RiskLevel parseRiskLevel(Object value) {

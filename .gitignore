@@ -6,3 +6,4 @@ target/
 application-secret.yml
 *.docx
 build_*.py
+project-notes.md
